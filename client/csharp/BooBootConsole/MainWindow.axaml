@@ -36,6 +36,8 @@
             </Flyout>
           </Button.Flyout>
         </Button>
+        <Button Name="SetupButton" Content="Setup" IsVisible="False"
+                ToolTip.Tip="Which USB-SD-Mux, relay and serial adapter each DUT of the board uses" />
         <Button Name="LayoutButton" Content="Layout" IsVisible="False"
                 ToolTip.Tip="One DUT at a time in tabs, or all the DUTs shown at once">
           <Button.Flyout>

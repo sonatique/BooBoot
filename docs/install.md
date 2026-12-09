@@ -124,6 +124,11 @@ and:
 - `[scripts] enabled`: lets clients run Python scripts on the board
   ([scripts.md](scripts.md)). Off by default: turn it on only on a trusted
   network.
+- `[setup] enabled`: lets clients change which USB-SD-Mux, relay line and
+  serial adapter each DUT uses, so that moving a USB-SD-Mux from one DUT to
+  another is a few clicks in BooBoot Console ([console.md](console.md), Setup)
+  or `booboot setup`, not editing the files. Off by default: turn it on only
+  on a trusted network.
 
 ```sh
 sudo nano /etc/booboot/dut1.ini

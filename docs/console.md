@@ -142,6 +142,26 @@ too weak), CPU throttling, or the soft temperature limit, and amber once it
 ended, until the server restarts. The tooltip tells which, and when. The
 BooBoot log has a line when one comes and when it goes.
 
+## Setup
+
+The Setup button, next to DUTs, shows which USB-SD-Mux, relay and serial
+adapter each DUT of the board uses, to move them without editing files over
+ssh. For example, to move the USB-SD-Mux of DUT1 to DUT3, choose it in the
+USB-SD-Mux list of DUT3: DUT1 goes without it, as a note says, because a
+USB-SD-Mux, relay line or serial adapter belongs to one DUT. Apply shows the
+changes first. The board keeps them in the files of its DUTs (the previous
+ones stay as `NAME.ini.bak`) and restarts its server: **every DUT is switched
+off, and all sessions end**. BooBoot Console asks again when a DUT is in use.
+The window reads the setup again when the board is back, and the console views
+reconnect.
+
+The board must allow it: add `[setup]` and `enabled = yes` to
+`/etc/booboot/server.ini` and restart it (off by default, as anyone who
+reaches the port could then move the hardware). The window says so while it is
+off. Commands to switch a relay are not set here, only the hardware that is
+used. `booboot setup` does the same on the command line ([api.md](api.md),
+`PUT /setup`).
+
 ## Properties
 
 The Properties button of a DUT, in its bar, shows the DUT on the board, the

@@ -43,6 +43,9 @@ DEFAULTS = {
         "buffer_size": "8388608",
         "keep_logs": "100",
     },
+    "setup": {
+        "enabled": "no",
+    },
     "scripts": {
         "enabled": "no",
         "user": "booboot-script",

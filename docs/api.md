@@ -115,6 +115,56 @@ the last 10 s, `seen` gives when each was last seen, in Unix time, `null` for
 before the server started. `pi` is `null` on another board. The BooBoot log
 has a line when one comes and when it goes.
 
+### GET /setup and PUT /setup
+
+Which USB-SD-Mux, relay line and serial adapter each DUT uses, and a way to
+change it, for a client like BooBoot Console that moves hardware from one DUT
+to another. Off by default: the server needs `[setup] enabled = yes` in
+`server.ini`, as anyone who reaches the port can then change them. No session
+is needed. The server must be started with a configuration directory.
+
+`GET /setup` answers `{"enabled": false, "message": "..."}` while it is off,
+else:
+
+```json
+{"enabled": true, "restart": "auto",
+ "hardware": {"sdmux": [{"serial": "000123", "model": "fast"}],
+              "serial_ports": ["/dev/serial/by-id/usb-FTDI-if00-port0"],
+              "gpio": [{"chip": "gpiochip0", "label": "pinctrl-bcm2711", "lines": 58,
+                        "named": [{"offset": 17, "name": "GPIO17"}]}]},
+ "duts": [{"name": "dut1", "file": "dut1.ini", "error": "",
+           "sdmux": {"serial": "000123"},
+           "power": {"backend": "gpio", "line": "GPIO17", "chip": "", "active_low": "no", "sdmux_gpio": "0"},
+           "console": {"device": "auto", "baudrate": "921600"}}]}
+```
+
+`restart` is `auto` when the server restarts by itself after a change
+(started by systemd), else `manual`. The settings of a DUT are those that it
+uses, from its file, `server.ini` and the defaults.
+
+`PUT /setup` changes settings: `duts` is `{DUT: {section: {setting: value}}}`,
+and `force` lets it go on while a DUT has a session.
+
+```json
+{"duts": {"dut1": {"sdmux": {"serial": "none"}}, "dut3": {"sdmux": {"serial": "000123"}}}}
+```
+
+Only `sdmux.serial`, `power.backend` (`gpio`, `sdmux` or `none`),
+`power.line`, `power.chip`, `power.active_low`, `power.sdmux_gpio`,
+`console.device` and `console.baudrate` can be changed: commands to run stay
+in the files. All changes are checked first, together: a USB-SD-Mux, relay
+line or serial adapter that two DUTs would then share is refused (409
+`hardware_shared`), so moving one is one request that sets it free on its DUT
+and takes it on the other. While a DUT has a session, the answer is 409
+`duts_in_use`, with `duts`, unless `force` is set. The answer is
+`{"changed": {"dut3": ["sdmux.serial"]}, "restart": "scheduled"}`: the
+changes are in the files of the DUTs, which the previous contents kept as
+`NAME.ini.bak`, and the server restarts a second later, which switches every
+DUT off and ends all sessions. `restart` is `manual` when the server cannot
+restart by itself (run `sudo systemctl restart booboot`), and `none` when
+nothing changed. Errors: 503 `setup_off`, 400 for a setting or value that is
+not allowed, 404 for an unknown DUT.
+
 ## Status and session
 
 ### GET /status

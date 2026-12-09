@@ -62,6 +62,7 @@ public partial class MainWindow : Window
     bool openWindows;
     // The DUT that the DUT panel shows.
     DutTab? panelTab;
+    SetupWindow? setupWindow;
 
     public MainWindow() : this(new Settings(), null, false)
     {
@@ -113,6 +114,7 @@ public partial class MainWindow : Window
             if (e.Key == Key.Enter && SetLabelButton.IsEnabled)
                 await SetLabelFromPanel();
         };
+        SetupButton.Click += (_, _) => OpenSetup();
         BrowseButton.Click += OnBrowse;
         OpenFolderButton.Click += OnOpenFolder;
         ShowWindowButton.Click += (_, _) =>
@@ -145,6 +147,7 @@ public partial class MainWindow : Window
                 Close();
                 return;
             }
+            setupWindow?.Close();
             // They open again at the next start, where they are.
             if (saveSoon.IsEnabled)
             {
@@ -217,7 +220,10 @@ public partial class MainWindow : Window
         url = text.TrimEnd('/');
         // The windows of the DUTs of another board close: they open again with their board.
         if (DutPath.Replace(url, "") != board)
+        {
             CloseWindows();
+            setupWindow?.Close();
+        }
         board = DutPath.Replace(url, "");
         openWindows = true;
         foreach (var tab in tabs)
@@ -301,7 +307,7 @@ public partial class MainWindow : Window
                 tab.Connect(tab.IsBoardLog ? board : wholeBoard ? BooBootClient.DutUrl(board, tab.Name) : url, board);
         }
         changingTabs = false;
-        DutsButton.IsVisible = wholeBoard;
+        DutsButton.IsVisible = SetupButton.IsVisible = wholeBoard;
         LayoutButton.IsVisible = tabs.Count > 1;
         Arrange();
         var focused = FocusManager?.GetFocusedElement();
@@ -595,6 +601,28 @@ public partial class MainWindow : Window
             X = at.X, Y = at.Y, Width = Math.Max(area.Bounds.Width, 500), Height = Math.Max(area.Bounds.Height, 300),
         };
     }
+
+    /// <summary>Shows the setup of the board: the hardware that each DUT uses.</summary>
+    public SetupWindow? OpenSetup()
+    {
+        if (!wholeBoard)
+            return null;
+        if (setupWindow is { } open)
+        {
+            open.Activate();
+            return open;
+        }
+        var window = setupWindow = new SetupWindow(board, settings.Addresses.TryGetValue(board, out var list) ? list : new());
+        window.Closed += (_, _) => setupWindow = null;
+        window.Show(this);
+        return window;
+    }
+
+    /// <summary>The setup window, while it shows. For tests.</summary>
+    public SetupWindow? SetupShown => setupWindow;
+
+    /// <summary>True when the Setup button shows, for a board with several DUTs. For tests.</summary>
+    public bool SetupButtonShown => SetupButton.IsVisible;
 
     /// <summary>Selects the tab of a DUT. For tests.</summary>
     public void SelectDut(DutTab tab) => Select(tab, focus: true);

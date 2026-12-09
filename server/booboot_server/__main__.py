@@ -20,6 +20,7 @@ from .dut import Dut
 from .power import CommandPower, GpioPower, NoPower, SdmuxGpioPower
 from .scripts import Scripts
 from .sdmux import NoMux, UsbSdMux, find_muxes
+from .setup import Setup, fake_hardware, hardware
 from .session import Sessions
 from .storage import Storage
 
@@ -181,17 +182,25 @@ def main(argv=None):
             board = config.load(args.config)
             units = [build(board, fake_dir)]
         s = board["server"]
+        setup = None
+        if args.config_dir:
+            # Under systemd, which starts the server again when it ends.
+            restart = (lambda: os.kill(os.getpid(), signal.SIGTERM)) if (
+                os.environ.get("INVOCATION_ID") and fake_dir is None) else None
+            setup = Setup(args.config_dir, units, board.getboolean("setup", "enabled"), restart,
+                          fake_hardware if fake_dir is not None else hardware)
         host = args.host or s.get("host")
         port = s.getint("port") if args.port is None else args.port
         # A simulated board is a Raspberry Pi when its directory has a throttled state file, like the firmware has.
         activity = Activity(pi_state=fake_dir and os.path.join(fake_dir, "get_throttled"))
-        servers = [Server((host, port), units, web=s.getboolean("web"), board_log=board_log, activity=activity)]
+        servers = [Server((host, port), units, web=s.getboolean("web"), board_log=board_log, activity=activity,
+                          setup=setup)]
         # A DUT that names its own port also answers there, at the root, as when each DUT had its server.
         for u in units:
             if u.port and u.port not in [x.server_address[1] for x in servers]:
                 try:
                     servers.append(Server((host, u.port), units, default=u, web=s.getboolean("web"), board=False,
-                                          board_log=board_log, activity=activity))
+                                          board_log=board_log, activity=activity, setup=setup))
                 except OSError as e:
                     log.error("%s: port %d: %s", u.name, u.port, e)
     except (OSError, ValueError, configparser.Error) as e:

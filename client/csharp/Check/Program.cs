@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using BooBoot;
 
 var url = args.Length > 0 ? args[0] : "http://127.0.0.1:8080";
@@ -85,6 +86,28 @@ Check((await dut.SetLabelAsync(" check ")).GetProperty("label").GetString() == "
     && (await other.StatusAsync()).GetProperty("label").GetString() == "check", "label");
 Check((await Fails(() => other.SetLabelAsync("x"))).Code == "busy", "label needs the session");
 await dut.SetLabelAsync("");
+
+// Setup of the hardware: turned on in the fake board of the tests. This client holds a session, so a change needs force.
+var setup = await dut.SetupAsync();
+if (setup.GetProperty("enabled").GetBoolean() && duts.Count > 2)
+{
+    Check(setup.GetProperty("hardware").GetProperty("sdmux").GetArrayLength() == 3
+        && setup.GetProperty("duts").GetArrayLength() == duts.Count, "setup lists the hardware and the DUTs");
+    string Serial(JsonElement s, string name) => s.GetProperty("duts").EnumerateArray()
+        .First(d => d.GetProperty("name").GetString() == name).GetProperty("sdmux").GetProperty("serial").GetString()!;
+    var was = Serial(setup, "dut3");
+    Dictionary<string, Dictionary<string, Dictionary<string, string>>> Move(string serial) =>
+        new() { ["dut3"] = new() { ["sdmux"] = new() { ["serial"] = serial } } };
+    Check((await Fails(() => dut.SetupChangeAsync(Move("FAKE0003")))).Code == "duts_in_use", "setup waits for sessions");
+    var changed = await dut.SetupChangeAsync(Move("FAKE0003"), force: true);
+    Check(changed.GetProperty("changed").GetProperty("dut3")[0].GetString() == "sdmux.serial"
+        && Serial(await dut.SetupAsync(), "dut3") == "FAKE0003", "setup change");
+    await dut.SetupChangeAsync(Move(was), force: true);
+    Check(Serial(await dut.SetupAsync(), "dut3") == was, "setup change back");
+    var bad = new Dictionary<string, Dictionary<string, Dictionary<string, string>>>
+        { ["dut3"] = new() { ["power"] = new() { ["on_command"] = "reboot" } } };
+    Check((await Fails(() => dut.SetupChangeAsync(bad, force: true))).Status == 400, "setup refuses commands");
+}
 var connected = await Fails(() => other.OpenSessionAsync("other", ifGone: true));
 Check(connected.Code == "busy" && connected.Info?.GetProperty("session").GetProperty("alive").GetBoolean() == true,
     "a connected client keeps the session");

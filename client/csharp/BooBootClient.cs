@@ -140,6 +140,24 @@ public sealed class BooBootClient : IDisposable
     /// </summary>
     public Task<JsonElement> DutsAsync() => SendJsonAsync(HttpMethod.Get, "/duts");
 
+    /// <summary>
+    /// The setup of the board: {"enabled", "hardware": what the board sees, "duts": their hardware settings}.
+    /// Without [setup] enabled = yes in server.ini: {"enabled": false, "message"}.
+    /// </summary>
+    public Task<JsonElement> SetupAsync() => SendJsonAsync(HttpMethod.Get, "/setup");
+
+    /// <summary>
+    /// Changes hardware settings of DUTs: duts[DUT][section][setting] = value, like
+    /// ["dut3"]["sdmux"]["serial"] = "000123". The server keeps them in the files of the DUTs and restarts, which
+    /// switches every DUT off and ends all sessions: with force, also when a DUT is in use. Answers "changed", and
+    /// "restart": "scheduled", "manual" (restart the server to use the change) or "none".
+    /// </summary>
+    public Task<JsonElement> SetupChangeAsync(Dictionary<string, Dictionary<string, Dictionary<string, string>>> duts,
+        bool force = false) =>
+        SendJsonAsync(HttpMethod.Put, "/setup", Body(("force", force), ("duts", duts.ToDictionary(
+            d => d.Key, d => (object?)d.Value.ToDictionary(
+                s => s.Key, s => (object?)s.Value.ToDictionary(k => k.Key, k => (object?)k.Value))))));
+
     /// <summary>Sets the label of the DUT, free text shown with its name. Empty: none.</summary>
     public Task<JsonElement> SetLabelAsync(string label) =>
         SendJsonAsync(HttpMethod.Put, "/label", Body(("label", label)));
@@ -482,35 +500,45 @@ public sealed class BooBootClient : IDisposable
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            foreach (var (key, value) in body)
-            {
-                switch (value)
-                {
-                    case string s:
-                        writer.WriteString(key, s);
-                        break;
-                    case bool b:
-                        writer.WriteBoolean(key, b);
-                        break;
-                    case double d:
-                        writer.WriteNumber(key, d);
-                        break;
-                    case long l:
-                        writer.WriteNumber(key, l);
-                        break;
-                    case IEnumerable<string> list:
-                        writer.WriteStartArray(key);
-                        foreach (var item in list)
-                            writer.WriteStringValue(item);
-                        writer.WriteEndArray();
-                        break;
-                    default:
-                        throw new ArgumentException($"unsupported value for {key}: {value?.GetType()}");
-                }
-            }
+            WriteMembers(writer, body);
             writer.WriteEndObject();
         }
         return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    static void WriteMembers(Utf8JsonWriter writer, Dictionary<string, object?> body)
+    {
+        foreach (var (key, value) in body)
+        {
+            switch (value)
+            {
+                case string s:
+                    writer.WriteString(key, s);
+                    break;
+                case Dictionary<string, object?> nested:
+                    writer.WriteStartObject(key);
+                    WriteMembers(writer, nested);
+                    writer.WriteEndObject();
+                    break;
+                case bool b:
+                    writer.WriteBoolean(key, b);
+                    break;
+                case double d:
+                    writer.WriteNumber(key, d);
+                    break;
+                case long l:
+                    writer.WriteNumber(key, l);
+                    break;
+                case IEnumerable<string> list:
+                    writer.WriteStartArray(key);
+                    foreach (var item in list)
+                        writer.WriteStringValue(item);
+                    writer.WriteEndArray();
+                    break;
+                default:
+                    throw new ArgumentException($"unsupported value for {key}: {value?.GetType()}");
+            }
+    }
     }
 
     static string Query(params (string Key, object? Value)[] items)

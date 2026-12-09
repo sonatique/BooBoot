@@ -341,7 +341,8 @@ class Server(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, units, default=None, web=True, board=True, board_log=None, activity=None):
+    def __init__(self, address, units, default=None, web=True, board=True, board_log=None, activity=None,
+                 setup=None):
         if ":" in address[0]:
             self.address_family = socket.AF_INET6
         super().__init__(address, Handler)
@@ -351,6 +352,7 @@ class Server(ThreadingHTTPServer):
         self.board = board
         self.board_log = board_log
         self.activity = activity
+        self.setup = setup
         if board:
             # Scripts reach their DUT through this server, on the board itself.
             host, port = self.server_address[:2]
@@ -608,6 +610,22 @@ def get_board_log(r, m):
 @route("GET", "/board/log/stream", session=False, board=True)
 def board_log_stream(r, m):
     return _stream(r, _board_log(r), "BooBoot log", "")
+
+
+def _setup(r):
+    if r.server.setup is None:
+        raise Unavailable("this server has no setup", code="setup_off")
+    return r.server.setup
+
+
+@route("GET", "/setup", session=False, board=True)
+def get_setup(r, m):
+    return _setup(r).status()
+
+
+@route("PUT", "/setup", session=False, board=True)
+def put_setup(r, m):
+    return _setup(r).apply(r.param("duts"), r.param_bool("force"))
 
 
 @route("GET", "/board/activity", session=False, board=True)

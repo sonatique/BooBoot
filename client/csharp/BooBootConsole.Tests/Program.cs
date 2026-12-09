@@ -234,6 +234,69 @@ static void CheckWrap()
     }
 }
 
+// Setup: the hardware that each DUT uses, moved from one DUT to another. The board of the tests allows it.
+static async Task CheckSetup(MainWindow window, List<string> names, BooBootClient holder)
+{
+    if (!names.Contains("dut1") || !names.Contains("dut2") || !names.Contains("dut3"))
+        return;
+    // Each DUT has its USB-SD-Mux, except dut3: how the board of the tests is left, and how it starts.
+    using var board = new BooBootClient(window.CurrentDut!.Url);
+    static Dictionary<string, Dictionary<string, Dictionary<string, string>>> Serials(string a, string b, string c) => new()
+    {
+        ["dut1"] = new() { ["sdmux"] = new() { ["serial"] = a } },
+        ["dut2"] = new() { ["sdmux"] = new() { ["serial"] = b } },
+        ["dut3"] = new() { ["sdmux"] = new() { ["serial"] = c } },
+    };
+    await board.SetupChangeAsync(Serials("FAKE0001", "FAKE0002", "none"), force: true);
+    var click = new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent);
+    Check(window.SetupButtonShown, "Setup button for a board");
+    var setup = window.OpenSetup()!;
+    await WaitFor(() => setup.DutNames.Count == names.Count && setup.Message.StartsWith("What each DUT"), "setup shown",
+        () => setup.Message);
+    Check(window.SetupShown == setup && window.OpenSetup() == setup, "one setup window");
+    Check(setup.Pending == "", "nothing changed");
+    // Taking the USB-SD-Mux of another DUT: that DUT goes without it, as a note says.
+    setup.Choose("dut3", "mux", "FAKE0001");
+    Check(setup.NoteOf("dut1") == "dut1 goes without USB-SD-Mux FAKE0001: dut3 has it now."
+        && setup.TextsOf("dut2", "mux").Contains("FAKE0001 (fast), used by dut3"), "a choice taken from another DUT");
+    Check(setup.Pending == "dut1: USB-SD-Mux none (was FAKE0001)\ndut3: USB-SD-Mux FAKE0001 (was none)", "changes listed");
+    // A relay through the USB-SD-Mux cannot go without one: the board says so.
+    setup.Choose("dut1", "relay", "sdmux:0");
+    setup.ApplyButton.RaiseEvent(click);
+    Check(setup.Confirming && setup.ConfirmText.Contains("cannot restart its server by itself"),
+        "asked before applying, a server that does not restart by itself says so");
+    setup.ConfirmButton.RaiseEvent(click);
+    await WaitFor(() => setup.ConfirmText.Contains("needs a USB-SD-Mux"), "the board refuses a relay without a USB-SD-Mux",
+        () => setup.ConfirmText);
+    Check(!setup.ConfirmButton.IsEnabled, "nothing to apply again");
+    // The edits are dropped by reading the board again: dut2 has the same relay line, which a choice would take from it.
+    await setup.LoadAsync();
+    setup.Choose("dut3", "mux", "FAKE0001");
+    // Another client has a session: asked again, then forced.
+    await holder.OpenSessionAsync("somebody", force: true);
+    setup.CancelButton.RaiseEvent(click);
+    setup.ApplyButton.RaiseEvent(click);
+    setup.ConfirmButton.RaiseEvent(click);
+    await WaitFor(() => setup.ConfirmText.StartsWith("In use: dut2 (somebody)")
+        && (string?)setup.ConfirmButton.Content == "Apply anyway", "asked again while a DUT is in use", () => setup.ConfirmText);
+    setup.ConfirmButton.RaiseEvent(click);
+    await WaitFor(() => setup.Status.StartsWith("Saved.") && setup.Pending == "", "applied, and read again", () => setup.Status);
+    var shown = (await board.SetupAsync()).GetProperty("duts").EnumerateArray().ToDictionary(
+        d => d.GetProperty("name").GetString()!, d => d.GetProperty("sdmux").GetProperty("serial").GetString());
+    Check(shown["dut1"] == "none" && shown["dut2"] == "FAKE0002" && shown["dut3"] == "FAKE0001", "the board keeps it");
+    // Back as it was: taking it back from dut3.
+    setup.Choose("dut1", "mux", "FAKE0001");
+    Check(setup.NoteOf("dut3").Contains("goes without USB-SD-Mux FAKE0001: dut1 has it now."), "taken back");
+    setup.ApplyButton.RaiseEvent(click);
+    setup.ConfirmButton.RaiseEvent(click);
+    await WaitFor(() => setup.ConfirmText.StartsWith("In use: "), "asked again", () => setup.ConfirmText);
+    setup.ConfirmButton.RaiseEvent(click);
+    await WaitFor(() => setup.Status.StartsWith("Saved.") && setup.Pending == "", "back as it was", () => setup.Status);
+    await holder.CloseSessionAsync();
+    setup.Close();
+    await WaitFor(() => window.SetupShown == null, "setup closed");
+}
+
 // The conditions of a Raspberry Pi, from the load of the board.
 static void CheckPi()
 {
@@ -603,8 +666,10 @@ static async Task CheckDuts(string url, string tmp, string? screenshot, Action<M
     Check(!second.Detached && window.WindowOf(second) == null && window.CurrentDut == second
         && !settings.DutWindows.ContainsKey(url), "back from its button");
 
-    // Each DUT has its session.
     await dut2.CloseSessionAsync();
+    await CheckSetup(window, names, dut2);
+
+    // Each DUT has its session.
     await window.TakeControl();
     await WaitFor(() => second.InControl && window.Status.Contains("in control"), "control of dut2");
     Check(window.Power.IsEnabled && (string?)window.Power.Content == "Power off", "power button of dut2");

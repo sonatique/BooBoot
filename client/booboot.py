@@ -241,6 +241,22 @@ class Client:
         """
         return self.request("GET", "/duts")
 
+    def setup(self):
+        """The setup of the board: {"enabled", "hardware": what the board sees, "duts": their hardware settings}.
+
+        Without setup turned on in the server ([setup] enabled = yes in server.ini): {"enabled": false, "message"}.
+        """
+        return self.request("GET", "/setup")
+
+    def setup_change(self, duts, force=False):
+        """Change the hardware settings of DUTs, like {"dut3": {"sdmux": {"serial": "000123"}}}.
+
+        The server keeps them in the files of the DUTs and restarts, which switches every DUT off and ends all
+        sessions: with force, also when a DUT is in use. Answer: "changed", and "restart": "scheduled" (the
+        server restarts), "manual" (restart it to use the change) or "none".
+        """
+        return self.request("PUT", "/setup", json_body={"duts": duts, "force": force})
+
     def set_label(self, label):
         """Set the label of the DUT, free text shown with its name. Empty: none. Needs the session."""
         return self.request("PUT", "/label", json_body={"label": label})
@@ -766,6 +782,49 @@ def cmd_duts(args):
             state += "".join(", no " + PARTS[p] for p in PARTS if p not in d.get("hardware", PARTS))
         print("%-10s %s%-20s %s%s" % (d["name"], board, d["url"], state,
                                       "  label: " + d["label"] if d.get("label") else ""))
+    return None
+
+
+def cmd_setup(args):
+    c = _client(args, session=False)
+    if args.settings:
+        duts = {}
+        for item in args.settings:
+            key, eq, value = item.partition("=")
+            parts = key.split(".")
+            if not eq or len(parts) != 3 or not all(parts):
+                raise Error("expected DUT.section.setting=value, like dut3.sdmux.serial=000123, not %r" % item)
+            duts.setdefault(parts[0], {}).setdefault(parts[1], {})[parts[2]] = value
+        r = c.setup_change(duts, force=args.force)
+        if args.json:
+            return _print_json(r)
+        for name, keys in r["changed"].items():
+            print("%s: %s" % (name, ", ".join(keys)))
+        print({"scheduled": "The server restarts now: every DUT is switched off, sessions end.",
+               "manual": "Restart the server to use the change: systemctl restart booboot",
+               "none": "Nothing to change."}[r["restart"]])
+        return None
+    r = c.setup()
+    if args.json:
+        return _print_json(r)
+    if not r["enabled"]:
+        print(r["message"])
+        return None
+    h = r["hardware"]
+    print("USB-SD-Mux: " + (", ".join("%s (%s)" % (m["serial"], m["model"]) for m in h["sdmux"]) or "none seen"))
+    print("serial ports: " + (", ".join(h["serial_ports"]) or "none seen"))
+    for g in h["gpio"]:
+        print("GPIO %s (%s, %d lines): %s" % (g["chip"], g["label"], g["lines"],
+                                              " ".join(n["name"] for n in g["named"]) or "no named lines"))
+    for d in r["duts"]:
+        if d["error"]:
+            print("%s: %s" % (d["name"], d["error"]))
+            continue
+        p, s, k = d["power"], d["sdmux"], d["console"]
+        print("%s: USB-SD-Mux %s, relay %s%s, serial %s at %s baud" % (
+            d["name"], s["serial"] or "(the only one)", p["backend"],
+            " line " + p["line"] + (" of " + p["chip"] if p["chip"] else "") if p["backend"] == "gpio" else "",
+            k["device"], k["baudrate"]))
     return None
 
 
@@ -1968,6 +2027,16 @@ def build_parser():
     sp.set_defaults(func=cmd_status)
     sp = sub.add_parser("duts", help="list the DUTs of the board, with their state")
     sp.set_defaults(func=cmd_duts)
+    sp = sub.add_parser("setup", help="show or change which USB-SD-Mux, relay and serial adapter each DUT uses",
+                        description="Show the hardware of the board and what each DUT uses, or change it with "
+                                    "DUT.section.setting=value, like dut1.sdmux.serial=none dut3.sdmux.serial=000123 "
+                                    "to move a USB-SD-Mux. Settings: sdmux.serial, power.backend (gpio, sdmux, none), "
+                                    "power.line, power.chip, power.active_low, power.sdmux_gpio, console.device, "
+                                    "console.baudrate. The server must have [setup] enabled = yes. It keeps the "
+                                    "change in the files of the DUTs and restarts.")
+    sp.add_argument("settings", nargs="*", metavar="DUT.section.setting=value")
+    sp.add_argument("--force", action="store_true", help="also when a DUT is in use: its session ends")
+    sp.set_defaults(func=cmd_setup)
     sp = sub.add_parser("label", help="show or set the label of the DUT, shown with its name",
                         description="Show the label of the DUT, or set it: free text shown with its name, "
                                     "like \"ZCU102 rev B, bench 3\". \"\" removes it. Setting it needs the session.")
