@@ -202,6 +202,11 @@
         case "K":
           this.eraseLine(ps[0] || 0);
           break;
+        case "J":
+          // Only the line being written changes: nothing is below the cursor, and the lines above are kept.
+          if (!ps[0] || ps[0] === 1)
+            this.eraseLine(ps[0] || 0);
+          break;
         case "C":
           this.col = Math.min(MAX_LINE - 1, this.col + n);
           break;

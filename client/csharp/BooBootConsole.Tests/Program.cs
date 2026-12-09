@@ -59,6 +59,16 @@ static void CheckBuffer()
     Check(b.Pending == "abc", "erase to line end");
     b.Feed("\r\u001b[2K");
     Check(b.Pending == "", "erase line");
+    // A shell that recalls a shorter command from its history redraws the line, then erases the rest of it.
+    b.Feed("# umount /dev/mmcblk0p3\r\u001b[J# cd sentry/");
+    Check(b.Pending == "# cd sentry/", "erase to the end of the screen");
+    b.Feed("\r\nabcdef\u001b[3D\u001b[0J");
+    Check(b.Pending == "abc", "erase to the end of the screen from the cursor");
+    b.Feed("\u001b[1J");
+    Check(b.Pending == "   ", "erase from the start of the screen to the cursor");
+    b.Feed("\u001b[2Jkept");
+    Check(b.Pending == "   kept", "clearing the screen keeps the lines");
+    b.Feed("\r\u001b[2K");
     b.Feed("abcdef\u001b[4G\u001b[2P");
     Check(b.Pending == "abcf", "delete characters");
     b.Feed("\u001b[2D\u001b[2@");

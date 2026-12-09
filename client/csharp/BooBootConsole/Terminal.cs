@@ -66,7 +66,8 @@ public readonly record struct TextPos(long Line, int Column) : IComparable<TextP
 /// <summary>
 /// Console output as lines, for a line based view: the kind of terminal that
 /// only writes to its last line. Handles CR, backspace, tabs, colors and line
-/// erase. Other escape sequences, like cursor moves, are dropped.
+/// erase, also as the end of the screen from the cursor. Other escape sequences,
+/// like cursor moves, are dropped.
 /// </summary>
 public sealed class TerminalBuffer
 {
@@ -319,6 +320,11 @@ public sealed class TerminalBuffer
                 break;
             case 'K':
                 EraseLine(ps.Count > 0 ? ps[0] : 0);
+                break;
+            case 'J':
+                // Only the line being written changes: nothing is below the cursor, and the lines above are kept.
+                if (ps[0] is 0 or 1)
+                    EraseLine(ps[0]);
                 break;
             case 'C':
                 col = Math.Min(MaxLineLength - 1, col + Param(ps, 0, 1));
