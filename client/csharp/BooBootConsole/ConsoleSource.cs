@@ -50,7 +50,8 @@ public sealed class ConsoleSource : IDisposable
     public sealed record Label(string Text) : Item;
 
     /// <summary>Details of the DUT and its server, from the status, when they change. Relay: the DUT has one.</summary>
-    public sealed record Details(string Console, string Power, string Sd, string Server, bool Relay, string Version) : Item;
+    public sealed record Details(string Console, string Power, string Sd, string Server, bool Relay, string Version,
+        bool Card = true) : Item;
 
     readonly BooBootClient client;
     readonly CancellationTokenSource cts = new();
@@ -203,7 +204,7 @@ public sealed class ConsoleSource : IDisposable
         return new Details(Has("console") ? consoleText : "no serial console",
             Has("power") ? WithError($"{Text(power, "backend")} relay", power) : "no relay",
             Has("sd") ? WithError($"on the {Text(sd, "mode")} side", sd) : "no USB-SD-Mux", server, Has("power"),
-            Text(status, "version"));
+            Text(status, "version"), Has("sd"));
     }
 
     async Task PollAsync(CancellationToken token)

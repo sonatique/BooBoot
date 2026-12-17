@@ -224,10 +224,13 @@ public sealed class BooBootClient : IDisposable
     public Task<JsonElement> SdModeAsync(string mode) =>
         SendJsonAsync(HttpMethod.Put, "/sd", Body(("mode", mode)), TimeSpan.FromSeconds(60));
 
-    /// <summary>Writes a disk image (raw, gz, xz or bz2) to the card. Power must be off.</summary>
-    public async Task<JsonElement> WriteImageAsync(string path, bool verify = false, string compression = "auto")
+    /// <summary>
+    /// Writes a disk image (raw, gz, xz or bz2) to the card. Power must be off. progress gets the bytes sent.
+    /// </summary>
+    public async Task<JsonElement> WriteImageAsync(string path, bool verify = false, string compression = "auto",
+        IProgress<long>? progress = null)
     {
-        using var file = File.OpenRead(path);
+        using var file = new ProgressStream(File.OpenRead(path), progress);
         var query = Query(("compression", compression), ("verify", verify ? 1 : 0));
         return await SendFileAsync(HttpMethod.Put, "/sd/image" + query, file, TimeSpan.FromHours(1));
     }
@@ -245,22 +248,23 @@ public sealed class BooBootClient : IDisposable
         return (await ReadJsonAsync(resp, cts.Token)).GetProperty("entries");
     }
 
-    /// <summary>Copies a card file to a local file. Returns its size.</summary>
-    public async Task<long> GetFileAsync(string remote, string localPath)
+    /// <summary>Copies a card file to a local file. Returns its size. progress gets the bytes received.</summary>
+    public async Task<long> GetFileAsync(string remote, string localPath, IProgress<long>? progress = null)
     {
         using var cts = new CancellationTokenSource(Timeout + TimeSpan.FromMinutes(10));
         using var resp = await SendAsync(new HttpRequestMessage(HttpMethod.Get, Api(FilePath(remote))), cts.Token);
         if (IsJson(resp))
             throw new BooBootException("is a directory: " + remote, 0, "is_a_directory");
         using var file = File.Create(localPath);
-        await resp.Content.CopyToAsync(file, cts.Token);
+        await using var data = new ProgressStream(await resp.Content.ReadAsStreamAsync(cts.Token), progress);
+        await data.CopyToAsync(file, cts.Token);
         return file.Length;
     }
 
-    /// <summary>Copies a local file to the card. Parent directories are created.</summary>
-    public async Task<JsonElement> PutFileAsync(string localPath, string remote)
+    /// <summary>Copies a local file to the card. Parent directories are created. progress gets the bytes sent.</summary>
+    public async Task<JsonElement> PutFileAsync(string localPath, string remote, IProgress<long>? progress = null)
     {
-        using var file = File.OpenRead(localPath);
+        using var file = new ProgressStream(File.OpenRead(localPath), progress);
         return await SendFileAsync(HttpMethod.Put, FilePath(remote), file, TimeSpan.FromMinutes(10));
     }
 
@@ -720,5 +724,58 @@ public sealed class BooBootClient : IDisposable
         {
         }
         return new BooBootException(message, status);
+    }
+}
+
+/// <summary>A stream that tells how many bytes were read from it.</summary>
+sealed class ProgressStream : Stream
+{
+    readonly Stream inner;
+    readonly IProgress<long>? progress;
+    long done;
+
+    public ProgressStream(Stream inner, IProgress<long>? progress)
+    {
+        this.inner = inner;
+        this.progress = progress;
+    }
+
+    public override bool CanRead => true;
+    public override bool CanSeek => inner.CanSeek;
+    public override bool CanWrite => false;
+    public override long Length => inner.Length;
+
+    public override long Position
+    {
+        get => inner.Position;
+        set => done = inner.Position = value;
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Count(inner.Read(buffer, offset, count));
+
+    public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default) =>
+        Count(await inner.ReadAsync(buffer, token));
+
+    public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token) =>
+        Count(await inner.ReadAsync(buffer.AsMemory(offset, count), token));
+
+    int Count(int n)
+    {
+        done += n;
+        if (n > 0)
+            progress?.Report(done);
+        return n;
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => done = inner.Seek(offset, origin);
+    public override void Flush() { }
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            inner.Dispose();
+        base.Dispose(disposing);
     }
 }

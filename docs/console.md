@@ -142,6 +142,29 @@ too weak), CPU throttling, or the soft temperature limit, and amber once it
 ended, until the server restarts. The tooltip tells which, and when. The
 BooBoot log has a line when one comes and when it goes.
 
+## SD card
+
+The SD card button of a DUT with a USB-SD-Mux opens a window on its card:
+its partitions and their files. The card goes to the board while it is used
+there, so the DUT must be off and in control: the window says so, with Take
+control and Power off buttons. Then:
+
+- **Browse:** the partition list, and a double-click to open a folder; Up and
+  Refresh.
+- **Copy files here...**, or drop files on the list: they go to the folder
+  shown. A file of the same name is replaced only after a question, and only
+  once the new one is complete, as the board writes it under another name
+  first. Folders are not copied, only files.
+- **Copy to this computer...**: the files chosen in the list.
+- **New folder...** and **Delete...**, after a question. A folder is deleted
+  with all it holds.
+- **Write disk image...**: replaces the whole card with an image, raw or
+  compressed (gz, xz, bz2, zst), after a question. With **Read back and
+  check**, the board reads the card back and compares.
+
+A bar shows the progress of copies and images. The card goes back to the DUT
+at its next power on.
+
 ## Setup
 
 The Setup button, next to DUTs, shows which USB-SD-Mux, relay and serial

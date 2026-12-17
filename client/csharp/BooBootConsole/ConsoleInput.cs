@@ -154,6 +154,20 @@ public sealed class ConsoleInput : IDisposable
         }
     }
 
+    /// <summary>Runs a call that needs the session, like one on the SD card. A session gone ends the control.</summary>
+    public async Task<T> WithSessionAsync<T>(Func<BooBootClient, Task<T>> call)
+    {
+        try
+        {
+            return await call(client);
+        }
+        catch (BooBootException e) when (e.Code is "busy" or "no_session")
+        {
+            End(e);
+            throw;
+        }
+    }
+
     /// <summary>Forgets a session that another client took, or that ended, and says why.</summary>
     void End(BooBootException e)
     {

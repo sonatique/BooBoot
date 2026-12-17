@@ -143,7 +143,8 @@ public sealed class DutTab
             ItemSpacing = 4, LineSpacing = 3,
             Children =
             {
-                ControlButton, PowerButton, PropertiesButton, new Border { Width = 4 }, FindButton, LogButton, FollowButton,
+                ControlButton, PowerButton, PropertiesButton, CardButton, new Border { Width = 4 }, FindButton, LogButton,
+                FollowButton,
             },
         };
         DockPanel.SetDock(barTitle, Dock.Left);
@@ -223,6 +224,19 @@ public sealed class DutTab
     {
         Content = "Properties", [ToolTip.TipProperty] = "This DUT on the board, the same for everyone: its label, address and details",
     };
+
+    public Button CardButton { get; } = new()
+    {
+        Content = "SD card", [ToolTip.TipProperty] = "Files and disk image of the SD card of this DUT, through its USB-SD-Mux",
+    };
+
+    /// <summary>The DUT has a USB-SD-Mux, or it is not known yet.</summary>
+    public bool HasCard => Details?.Card != false;
+
+    /// <summary>Runs a call on the SD card with the session. Without control, throws BooBootException "no_session".</summary>
+    public Task<T> CardAsync<T>(Func<BooBootClient, Task<T>> call) =>
+        input?.Token != null ? input.WithSessionAsync(call)
+            : throw new BooBootException($"take control of {DisplayName} to use its SD card", 0, "no_session");
 
     public Button LogButton { get; } = new()
     {
@@ -676,6 +690,7 @@ public sealed class DutTab
         ToolTip.SetTip(ControlButton, InControl ? "Close the session of this DUT: others can use it"
             : "Open the session of this DUT, to type into its console");
         ControlButton.IsVisible = PropertiesButton.IsVisible = !IsBoardLog;
+        CardButton.IsVisible = HasCard && !IsBoardLog;
         // The power button follows the power state, and works only in control.
         PowerButton.IsVisible = HasRelay && !IsBoardLog;
         PowerButton.Content = power == "on" ? "Power off" : "Power on";

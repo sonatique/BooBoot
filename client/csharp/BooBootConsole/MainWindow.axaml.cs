@@ -63,6 +63,8 @@ public partial class MainWindow : Window
     // The DUT that the DUT panel shows.
     DutTab? panelTab;
     SetupWindow? setupWindow;
+    // The SD card windows of the DUTs, while they show.
+    readonly Dictionary<DutTab, CardWindow> cardWindows = new();
 
     public MainWindow() : this(new Settings(), null, false)
     {
@@ -148,6 +150,8 @@ public partial class MainWindow : Window
                 return;
             }
             setupWindow?.Close();
+            foreach (var tab in cardWindows.Keys.ToList())
+                CloseCard(tab);
             // They open again at the next start, where they are.
             if (saveSoon.IsEnabled)
             {
@@ -221,6 +225,8 @@ public partial class MainWindow : Window
         // The windows of the DUTs of another board close: they open again with their board.
         if (DutPath.Replace(url, "") != board)
         {
+            foreach (var tab in cardWindows.Keys.ToList())
+                CloseCard(tab);
             CloseWindows();
             setupWindow?.Close();
         }
@@ -287,6 +293,7 @@ public partial class MainWindow : Window
         var log = wholeBoard && settings.BoardLogs.Contains(board);
         foreach (var tab in tabs.Where(t => t.IsBoardLog ? !log : !shown.Contains(t.Name)).ToList())
         {
+            CloseCard(tab);
             CloseWindow(tab);
             tab.Close();
             tabs.Remove(tab);
@@ -379,6 +386,11 @@ public partial class MainWindow : Window
         {
             Use(tab);
             OpenDutPanel(tab);
+        };
+        tab.CardButton.Click += (_, _) =>
+        {
+            Use(tab);
+            OpenCard(tab);
         };
         tab.DetachButton.Click += (_, _) =>
         {
@@ -616,6 +628,29 @@ public partial class MainWindow : Window
         window.Closed += (_, _) => setupWindow = null;
         window.Show(this);
         return window;
+    }
+
+    /// <summary>Shows the SD card of a DUT, over the window that shows the DUT.</summary>
+    public CardWindow OpenCard(DutTab tab)
+    {
+        if (cardWindows.TryGetValue(tab, out var open))
+        {
+            open.Activate();
+            return open;
+        }
+        var window = cardWindows[tab] = new CardWindow(tab);
+        window.Closed += (_, _) => cardWindows.Remove(tab);
+        window.Show(TopLevel.GetTopLevel(tab.Pane) as Window ?? this);
+        return window;
+    }
+
+    /// <summary>The SD card window of a DUT, while it shows. For tests.</summary>
+    public CardWindow? CardShown(DutTab tab) => cardWindows.TryGetValue(tab, out var window) ? window : null;
+
+    void CloseCard(DutTab tab)
+    {
+        if (cardWindows.TryGetValue(tab, out var window))
+            window.Close();
     }
 
     /// <summary>The setup window, while it shows. For tests.</summary>

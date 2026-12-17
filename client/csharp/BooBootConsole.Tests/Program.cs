@@ -244,6 +244,74 @@ static void CheckWrap()
     }
 }
 
+// The SD card of a DUT: switched off from the window, then its files, and a disk image.
+static async Task CheckCard(MainWindow window, string tmp, Func<Task<string?>> powerState)
+{
+    var click = new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent);
+    var tab = window.CurrentDut!;
+    tab.CardButton.RaiseEvent(click);
+    var card = window.CardShown(tab)!;
+    Check(card.IsVisible && window.OpenCard(tab) == card, "one SD card window per DUT");
+    Check(!card.Ready && card.State.Contains("is on, with the card") && card.PowerOffButton.IsVisible
+        && !card.PutButton.IsEnabled, "the card waits for the DUT to be off");
+    card.PowerOffButton.RaiseEvent(click);
+    Check(card.Question == "Switch dut1 off?", "asked before switching off");
+    card.YesButton.RaiseEvent(click);
+    await WaitFor(() => card.Ready && !card.Busy && card.Entries.Any(e => e.Name == "BOOT.BIN"), "card read once off",
+        () => card.State + " | " + card.Status);
+    Check(await powerState() == "off" && card.Partitions.Count == 2 && card.Partitions[0] == "1: BOOT, vfat"
+        && card.Directory == "1:/", "partitions and files");
+
+    // A folder, files copied in, a question before replacing, files copied out.
+    card.NewFolderButton.RaiseEvent(click);
+    card.AskedName = "cardcheck";
+    card.YesButton.RaiseEvent(click);
+    await WaitFor(() => !card.Busy && card.Entries.Any(e => e is { Name: "cardcheck", Type: "dir" }), "folder created",
+        () => card.Status);
+    await card.OpenAsync("/cardcheck/");
+    var data = new byte[300_000];
+    new Random(7).NextBytes(data);
+    var (a, b) = (Path.Combine(tmp, "a.bin"), Path.Combine(tmp, "b.txt"));
+    File.WriteAllBytes(a, data);
+    File.WriteAllText(b, "hello");
+    await card.CopyHereAsync(new List<string> { a, b });
+    Check(card.Directory == "1:/cardcheck/" && card.Entries.Select(e => (e.Name, e.Size)).SequenceEqual(
+        new[] { ("a.bin", 300_000L), ("b.txt", 5L) }) && card.Status.StartsWith("Copied 2 files"), "files copied to the card");
+    await card.CopyHereAsync(new List<string> { a });
+    Check(card.Question.StartsWith("Replace a.bin on the card?"), "asked before replacing a file");
+    card.NoButton.RaiseEvent(click);
+    Check(card.Question == "", "not replaced");
+    Check(card.State.StartsWith("The card is with the board") && card.StateShown && card.StatusShown,
+        "state and status drawn in the color of the theme");
+    var back = Path.Combine(tmp, "a-back.bin");
+    await card.GetAsync(new[] { ("a.bin", back) });
+    Check(File.ReadAllBytes(back).SequenceEqual(data) && card.Status.StartsWith("Copied a.bin"), "file copied back");
+    await card.DeleteAsync(new[] { "a.bin" });
+    Check(card.Entries.Select(e => e.Name).SequenceEqual(new[] { "b.txt" }), "file deleted");
+    card.UpButton.RaiseEvent(click);
+    await WaitFor(() => !card.Busy && card.Directory == "1:/", "up");
+    await card.DeleteAsync(new[] { "cardcheck" });
+    Check(!card.Entries.Any(e => e.Name == "cardcheck") && card.Entries.Any(e => e.Name == "BOOT.BIN"),
+        "folder deleted with what it holds");
+
+    // A disk image, read back.
+    var image = Path.Combine(tmp, "disk.img");
+    File.WriteAllBytes(image, data);
+    card.AskImage(image);
+    Check(card.Question.StartsWith("Write disk.img (292.97 KB)") || card.Question.StartsWith("Write disk.img (293.0 KB)"),
+        "asked before writing an image");
+    card.VerifyBox.IsChecked = true;
+    card.YesButton.RaiseEvent(click);
+    await WaitFor(() => !card.Busy && card.Status.StartsWith("Image written: 293.0 KB in")
+        && card.Status.EndsWith("read back and checked."), "image written and checked", () => card.Status);
+
+    // Back on.
+    await tab.SwitchPower(true);
+    await WaitFor(() => !card.Ready && card.State.Contains("is on"), "the card waits again once on");
+    card.Close();
+    await WaitFor(() => window.CardShown(tab) == null, "card window closed");
+}
+
 // Setup: the hardware that each DUT uses, moved from one DUT to another. The board of the tests allows it.
 static async Task CheckSetup(MainWindow window, List<string> names, BooBootClient holder)
 {
@@ -504,6 +572,7 @@ static async Task CheckWindow(BooBootClient dut, string tmp, string url, string?
     ClickPower();
     await WaitFor(() => (string?)powerButton.Content == "Power off" && powerButton.IsEnabled, "button after power on");
     Check(await PowerState() == "on", "DUT on");
+    await CheckCard(window, tmp, PowerState);
 
     // The DUT panel: name, address and details, and the label, set in control, shown with the name.
     var tab = window.CurrentDut!;
@@ -564,6 +633,7 @@ static async Task CheckDuts(string url, string tmp, string? screenshot, Action<M
         await WaitFor(() => third.Details != null, "details of dut3");
         window.SelectDut(third);
         Check(!third.HasRelay && !window.Power.IsVisible && !window.Status.Contains("power "), "no power button");
+        Check(!third.CardButton.IsVisible && first.CardButton.IsVisible, "SD card button only with a USB-SD-Mux");
         window.OpenDutPanel();
         await WaitFor(() => window.DutPanelOpen && window.DutPanelText.Contains("BooBoot "), "DUT panel of dut3");
         var panel = window.DutPanelText.Split('\n');
