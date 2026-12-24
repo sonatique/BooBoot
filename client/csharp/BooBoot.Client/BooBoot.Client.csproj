@@ -12,6 +12,8 @@
     <Version>0.0.0-dev</Version>
     <PackageId>BooBoot.Client</PackageId>
     <Authors>sonatique</Authors>
+    <Copyright>Copyright (c) 2026 sonatique</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Description>Client for BooBoot: power, SD card and serial console of a device under test, over the network.</Description>
     <PackageProjectUrl>https://github.com/sonatique/BooBoot</PackageProjectUrl>
     <RepositoryUrl>https://github.com/sonatique/BooBoot</RepositoryUrl>

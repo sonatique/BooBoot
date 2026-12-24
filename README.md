@@ -235,3 +235,7 @@ publishing policy: no key is stored). The tag
 gives the version: no file needs editing. CI writes it into the released
 files, and on the BooBoot board `install.sh` takes it from git: `0.3.0` for
 the tagged commit, `0.3.0-2-gabc1234` for a later one, `dev` without git.
+
+## License
+
+[MIT](LICENSE)
