@@ -557,12 +557,9 @@ Invoke-RestMethod -Method Delete "$u/session" -Headers $h
 
 `client/csharp/BooBootClient.cs` is a small client class for .NET 6 or
 later, in one file with no package needed. Copy it into a project, or use
-the NuGet package `BooBoot.Client` of a
-[release](https://github.com/sonatique/BooBoot/releases/latest): download the
-`.nupkg` file into a folder, then
+the NuGet package:
 
 ```sh
-dotnet nuget add source /path/to/folder --name booboot
 dotnet add package BooBoot.Client
 ```
 

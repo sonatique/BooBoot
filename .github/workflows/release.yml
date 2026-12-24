@@ -1,6 +1,7 @@
 name: Release
 
-# Makes a release from main: all the checks of CI, then the tag vVERSION, the release and its files.
+# Makes a release from main: all the checks of CI, then the tag vVERSION, the release and its files,
+# and the package of the C# client on nuget.org.
 on:
   workflow_dispatch:
     inputs:
@@ -28,6 +29,7 @@ jobs:
     needs: check
     permissions:
       contents: write
+      id-token: write
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ inputs.version }}

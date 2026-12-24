@@ -439,3 +439,33 @@ jobs:
           else
             gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "BooBoot ${TAG#v}" --generate-notes
           fi
+
+  nuget:
+    # Publishes the package of the C# client on nuget.org, once the release is out. No key is stored:
+    # a trusted publishing policy of sonatique on nuget.org names this repository and this file, ci.yml.
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.version != ''
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/download-artifact@v8
+        with:
+          name: BooBoot.Client
+          path: nuget
+      - uses: NuGet/login@v1
+        id: login
+        with:
+          user: sonatique
+      - name: Publish the package
+        env:
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push nuget/*.nupkg --api-key "$KEY" --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

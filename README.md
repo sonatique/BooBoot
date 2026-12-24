@@ -163,13 +163,10 @@ each.
 
 ## C# client
 
-For .NET 6 or later, without other packages. Download the `.nupkg` file of
-`BooBoot.Client` from the
-[latest release](https://github.com/sonatique/BooBoot/releases/latest) into a
-folder, then:
+For .NET 6 or later, without other packages. It is on
+[nuget.org](https://www.nuget.org/packages/BooBoot.Client):
 
 ```sh
-dotnet nuget add source /path/to/folder --name booboot
 dotnet add package BooBoot.Client
 ```
 
@@ -232,7 +229,9 @@ version, like `0.3.1`: it does the same from `main`, and creates the tag
 
 CI runs all the checks, then adds to the release BooBoot Console for Windows,
 Linux and macOS, on x64 and ARM64, `booboot.py`, the NuGet package
-`BooBoot.Client`, and their SHA-256 sums in `SHA256SUMS`. The tag
+`BooBoot.Client`, and their SHA-256 sums in `SHA256SUMS`. It also publishes
+the package on nuget.org, which trusts `ci.yml` of this repository (a trusted
+publishing policy: no key is stored). The tag
 gives the version: no file needs editing. CI writes it into the released
 files, and on the BooBoot board `install.sh` takes it from git: `0.3.0` for
 the tagged commit, `0.3.0-2-gabc1234` for a later one, `dev` without git.
