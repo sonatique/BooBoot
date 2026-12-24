@@ -17,7 +17,7 @@ from .board import Label, Unit, claims
 from .board_state import Activity, BoardLog
 from .console import Console, NoPort, SerialPort, find_serial_ports
 from .dut import Dut
-from .power import CommandPower, GpioPower, NoPower, SdmuxGpioPower
+from .power import CommandPower, GpioPower, NoPower, RelayNetPower, SdmuxGpioPower
 from .scripts import Scripts
 from .sdmux import NoMux, UsbSdMux, find_muxes
 from .setup import Setup, fake_hardware, hardware
@@ -38,6 +38,9 @@ def make_power(p, mux):
         return SdmuxGpioPower(mux, p.getint("sdmux_gpio"), active_low)
     if backend == "command":
         return CommandPower(p.get("on_command"), p.get("off_command"))
+    if backend == "relaynet":
+        return RelayNetPower(p.get("relaynet_host"), p.getint("relaynet_relay"), p.getint("relaynet_port"),
+                             p.get("relaynet_protocol"), p.get("relaynet_user"), p.get("relaynet_password"))
     if backend == "none":
         return NoPower()
     raise ValueError("unknown power backend %r" % backend)

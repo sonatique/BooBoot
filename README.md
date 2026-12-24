@@ -4,10 +4,11 @@ Remote control of an embedded board that boots from an SD card: power, SD
 card content and serial console, over the network.
 
 A small Linux board (like an old Raspberry Pi) sits next to the board under
-test (the DUT). It switches the DUT power with a relay, changes the SD card
+test (the DUT). It switches the DUT power with a relay, on a GPIO line or on an
+Ethernet relay board, changes the SD card
 content through a USB-SD-Mux FAST (Linux Automation GmbH), and reads and
 writes the DUT serial console through a USB UART adapter. One board can
-serve several DUTs, with a relay line, a mux and an adapter each, or only
+serve several DUTs, with a relay, a mux and an adapter each, or only
 some of them, like a DUT whose console only is shown. Any program
 on the network can use it through a simple HTTP and JSON API. A command line
 tool and a Python library are included.

@@ -134,7 +134,8 @@ else:
                         "named": [{"offset": 17, "name": "GPIO17"}]}]},
  "duts": [{"name": "dut1", "file": "dut1.ini", "error": "",
            "sdmux": {"serial": "000123"},
-           "power": {"backend": "gpio", "line": "GPIO17", "chip": "", "active_low": "no", "sdmux_gpio": "0"},
+           "power": {"backend": "gpio", "line": "GPIO17", "chip": "", "active_low": "no", "sdmux_gpio": "0",
+                     "relaynet_host": "", "relaynet_port": "1234", "relaynet_relay": "1", "relaynet_protocol": "tcp"},
            "console": {"device": "auto", "baudrate": "921600"}}]}
 ```
 
@@ -149,8 +150,10 @@ and `force` lets it go on while a DUT has a session.
 {"duts": {"dut1": {"sdmux": {"serial": "none"}}, "dut3": {"sdmux": {"serial": "000123"}}}}
 ```
 
-Only `sdmux.serial`, `power.backend` (`gpio`, `sdmux` or `none`),
-`power.line`, `power.chip`, `power.active_low`, `power.sdmux_gpio`,
+Only `sdmux.serial`, `power.backend` (`gpio`, `sdmux`, `relaynet` or
+`none`), `power.line`, `power.chip`, `power.active_low`, `power.sdmux_gpio`,
+`power.relaynet_host`, `power.relaynet_relay`, `power.relaynet_port`,
+`power.relaynet_protocol`,
 `console.device` and `console.baudrate` can be changed: commands to run stay
 in the files. All changes are checked first, together: a USB-SD-Mux, relay
 line or serial adapter that two DUTs would then share is refused (409

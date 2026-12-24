@@ -30,6 +30,12 @@ DEFAULTS = {
         "sdmux_gpio": "0",
         "on_command": "",
         "off_command": "",
+        "relaynet_host": "",
+        "relaynet_port": "1234",
+        "relaynet_relay": "1",
+        "relaynet_protocol": "tcp",
+        "relaynet_user": "admin",
+        "relaynet_password": "12345678",
         "off_time": "2",
     },
     "sdmux": {

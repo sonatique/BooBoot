@@ -823,7 +823,9 @@ def cmd_setup(args):
         p, s, k = d["power"], d["sdmux"], d["console"]
         print("%s: USB-SD-Mux %s, relay %s%s, serial %s at %s baud" % (
             d["name"], s["serial"] or "(the only one)", p["backend"],
-            " line " + p["line"] + (" of " + p["chip"] if p["chip"] else "") if p["backend"] == "gpio" else "",
+            " line " + p["line"] + (" of " + p["chip"] if p["chip"] else "") if p["backend"] == "gpio"
+            else " %s of the board %s" % (p.get("relaynet_relay"), p.get("relaynet_host")) if p["backend"] == "relaynet"
+            else "",
             k["device"], k["baudrate"]))
     return None
 
@@ -2030,10 +2032,11 @@ def build_parser():
     sp = sub.add_parser("setup", help="show or change which USB-SD-Mux, relay and serial adapter each DUT uses",
                         description="Show the hardware of the board and what each DUT uses, or change it with "
                                     "DUT.section.setting=value, like dut1.sdmux.serial=none dut3.sdmux.serial=000123 "
-                                    "to move a USB-SD-Mux. Settings: sdmux.serial, power.backend (gpio, sdmux, none), "
-                                    "power.line, power.chip, power.active_low, power.sdmux_gpio, console.device, "
-                                    "console.baudrate. The server must have [setup] enabled = yes. It keeps the "
-                                    "change in the files of the DUTs and restarts.")
+                                    "to move a USB-SD-Mux. Settings: sdmux.serial, power.backend (gpio, sdmux, "
+                                    "relaynet, none), power.line, power.chip, power.active_low, power.sdmux_gpio, "
+                                    "power.relaynet_host, power.relaynet_relay, power.relaynet_port, "
+                                    "power.relaynet_protocol, console.device, console.baudrate. The server must have "
+                                    "[setup] enabled = yes. It keeps the change in the files of the DUTs and restarts.")
     sp.add_argument("settings", nargs="*", metavar="DUT.section.setting=value")
     sp.add_argument("--force", action="store_true", help="also when a DUT is in use: its session ends")
     sp.set_defaults(func=cmd_setup)

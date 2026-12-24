@@ -22,7 +22,7 @@ public sealed class SetupWindow : Window
     static readonly string[] Bauds = { "9600", "19200", "38400", "57600", "115200", "230400", "460800", "921600", "1500000" };
     static readonly IBrush NoteBrush = new SolidColorBrush(Color.Parse("#D29922"));
 
-    // What a DUT uses now, or as chosen. Relay: none, command, gpio:LINE:CHIP, sdmux:0 or sdmux:1.
+    // What a DUT uses now, or as chosen. Relay: none, command, gpio:LINE:CHIP, sdmux:0, sdmux:1, relaynet:HOST:N.
     sealed class Row
     {
         public string Name = "";
@@ -215,6 +215,7 @@ public sealed class SetupWindow : Window
             "none" => "none",
             "sdmux" => "sdmux:" + Text("power", "sdmux_gpio"),
             "gpio" => $"gpio:{row.LoadedLine}:{row.LoadedChip}",
+            "relaynet" => $"relaynet:{Text("power", "relaynet_host")}:{Text("power", "relaynet_relay")}",
             _ => "command",
         };
         row.ActiveLow = row.LoadedActiveLow = Text("power", "active_low") == "yes";
@@ -274,7 +275,7 @@ public sealed class SetupWindow : Window
     // Who has a choice: the other DUTs, for the kinds of hardware that two DUTs cannot share.
     static string Key(string kind, string value) =>
         kind == "USB-SD-Mux" && value is not ("" or "none") ? "mux:" + value
-        : kind == "relay line" && value.StartsWith("gpio:") ? value
+        : kind == "relay line" && (value.StartsWith("gpio:") || value.StartsWith("relaynet:")) ? value
         : kind == "serial adapter" && value is not ("auto" or "none") ? "dev:" + value
         : "";
 
@@ -306,15 +307,16 @@ public sealed class SetupWindow : Window
                     other.Relay = "none";
                 else
                     other.Device = "none";
-                other.Note.Text = $"{other.Name} goes without {kind} {Describe(kind, value)}: {row.Name} has it now.";
+                other.Note.Text = $"{other.Name} goes without {Describe(kind, value)}: {row.Name} has it now.";
                 other.Note.IsVisible = true;
             }
         }
         Redraw();
     }
 
+    // What a DUT has, like "USB-SD-Mux 000123" or "relay 3 of the relay board 192.168.1.166".
     static string Describe(string kind, string value) =>
-        kind == "relay line" ? value.Split(':')[1] : value;
+        kind == "relay line" ? RelayText(value) : kind + " " + value;
 
     // Fills the lists from the choices of each DUT.
     void Redraw()
@@ -387,12 +389,24 @@ public sealed class SetupWindow : Window
             values.Add("sdmux:" + gpio);
             texts.Add($"GPIO {gpio} of the USB-SD-Mux");
         }
+        // The relay boards on the network that a DUT uses: any of their relays.
+        var boards = rows.SelectMany(r => new[] { r.LoadedRelay, r.Relay }).Where(v => v.StartsWith("relaynet:"))
+            .Select(v => v.Split(':')[1]).Distinct().OrderBy(h => h).ToList();
+        foreach (var host in boards)
+        {
+            for (var n = 1; n <= 8; n++)
+            {
+                var value = $"relaynet:{host}:{n}";
+                values.Add(value);
+                texts.Add($"Relay {n} of the relay board {host}" + By("relay line", value, row));
+            }
+        }
         if (!values.Contains(row.Relay))
         {
             values.Add(row.Relay);
             var parts = row.Relay.Split(':');
             texts.Add(parts[0] == "gpio" ? $"GPIO line {parts[1]}{(parts[2] != "" ? " of " + parts[2] : "")} (not seen)"
-                : "Command (set in the file of the DUT)");
+                : parts[0] == "relaynet" ? $"Relay {parts[2]} of the relay board {parts[1]}" : "Command (set in the file of the DUT)");
         }
         return values;
     }
@@ -425,8 +439,13 @@ public sealed class SetupWindow : Window
             if (r.Relay != r.LoadedRelay)
             {
                 var p = r.Relay.Split(':');
-                found.Add((r.Name, "power", "backend", p[0] == "command" ? "none" : p[0], $"{r.Name}: relay {RelayText(r.Relay)} (was {RelayText(r.LoadedRelay)})"));
-                if (p[0] == "gpio")
+                found.Add((r.Name, "power", "backend", p[0] == "command" ? "none" : p[0], $"{r.Name}: {RelayText(r.Relay)} (was {RelayText(r.LoadedRelay)})"));
+                if (p[0] == "relaynet")
+                {
+                    found.Add((r.Name, "power", "relaynet_host", p[1], ""));
+                    found.Add((r.Name, "power", "relaynet_relay", p[2], ""));
+                }
+                else if (p[0] == "gpio")
                 {
                     found.Add((r.Name, "power", "line", p[1], ""));
                     found.Add((r.Name, "power", "chip", p[2], ""));
@@ -446,15 +465,17 @@ public sealed class SetupWindow : Window
 
     static string Plain(string value, string empty) => value == "" ? empty : value == "none" ? "none" : value;
 
+    // How the power is switched, as a summary says it.
     static string RelayText(string relay)
     {
         var p = relay.Split(':');
         return p[0] switch
         {
-            "none" => "none",
-            "command" => "command",
-            "sdmux" => $"GPIO {p[1]} of the USB-SD-Mux",
-            _ => $"GPIO line {p[1]}{(p[2] != "" ? " of " + p[2] : "")}",
+            "none" => "no relay",
+            "command" => "relay by command",
+            "sdmux" => $"relay on GPIO {p[1]} of the USB-SD-Mux",
+            "relaynet" => $"relay {p[2]} of the relay board {p[1]}",
+            _ => $"relay on GPIO line {p[1]}{(p[2] != "" ? " of " + p[2] : "")}",
         };
     }
 

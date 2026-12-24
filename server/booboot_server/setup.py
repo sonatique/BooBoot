@@ -56,14 +56,24 @@ def _baudrate(value):
     raise BadRequest("is not a baud rate that the board supports")
 
 
+def _port(value):
+    if value.isdigit() and 0 < int(value) < 65536:
+        return value
+    raise BadRequest("is not a TCP port")
+
+
 # The settings that a client may change. Anything else, like on_command, stays in the files.
 SETTINGS = {
     ("sdmux", "serial"): _pattern(r"[A-Za-z0-9_.-]{1,64}", "a USB serial number, or none", empty=True),
-    ("power", "backend"): _choice("gpio", "sdmux", "none"),
+    ("power", "backend"): _choice("gpio", "sdmux", "relaynet", "none"),
     ("power", "line"): _pattern(r"[A-Za-z0-9_.:+-]{1,64}", "a GPIO line name or number"),
     ("power", "chip"): _pattern(r"(/dev/)?gpiochip[0-9]+", "a GPIO chip like gpiochip0", empty=True),
     ("power", "active_low"): _choice("yes", "no"),
     ("power", "sdmux_gpio"): _choice("0", "1"),
+    ("power", "relaynet_host"): _pattern(r"[A-Za-z0-9.-]{1,253}", "a host name or IP address", empty=True),
+    ("power", "relaynet_port"): _port,
+    ("power", "relaynet_relay"): _choice(*"12345678"),
+    ("power", "relaynet_protocol"): _choice("tcp", "http"),
     ("console", "device"): _device,
     ("console", "baudrate"): _baudrate,
 }
@@ -239,8 +249,11 @@ class Setup:
             for (section, key), value in changes.items():
                 cfgs[name][section][key] = value
         for name in wanted:
-            if cfgs[name]["power"]["backend"] == "sdmux" and cfgs[name]["sdmux"]["serial"] == "none":
+            power = cfgs[name]["power"]
+            if power["backend"] == "sdmux" and cfgs[name]["sdmux"]["serial"] == "none":
                 raise BadRequest("%s: a relay driven through the USB-SD-Mux needs a USB-SD-Mux" % name)
+            if power["backend"] == "relaynet" and not power["relaynet_host"]:
+                raise BadRequest("%s: a relay of a relay board needs the address of the board" % name)
         new = conflicts(cfgs) - before
         if new:
             claim, names = sorted(new)[0]

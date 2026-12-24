@@ -370,6 +370,18 @@ static async Task CheckSetup(MainWindow window, List<string> names, BooBootClien
     await WaitFor(() => setup.ConfirmText.StartsWith("In use: "), "asked again", () => setup.ConfirmText);
     setup.ConfirmButton.RaiseEvent(click);
     await WaitFor(() => setup.Status.StartsWith("Saved.") && setup.Pending == "", "back as it was", () => setup.Status);
+    // A relay of a relay board on the network: its other relays are choices, and one relay goes to one DUT.
+    await board.SetupChangeAsync(new() { ["dut3"] = new() { ["power"] = new()
+        { ["backend"] = "relaynet", ["relaynet_host"] = "10.0.0.5", ["relaynet_relay"] = "2" } } }, force: true);
+    await setup.LoadAsync();
+    Check(setup.TextsOf("dut1", "relay").Contains("Relay 2 of the relay board 10.0.0.5, used by dut3")
+        && setup.TextsOf("dut1", "relay").Contains("Relay 8 of the relay board 10.0.0.5"), "relays of a relay board");
+    setup.Choose("dut1", "relay", "relaynet:10.0.0.5:2");
+    Check(setup.NoteOf("dut3") == "dut3 goes without relay 2 of the relay board 10.0.0.5: dut1 has it now."
+        && setup.Pending == "dut1: relay 2 of the relay board 10.0.0.5 (was relay on GPIO line GPIO17)\n"
+        + "dut3: no relay (was relay 2 of the relay board 10.0.0.5)", "a relay of a relay board taken from another DUT");
+    // Back as it was: dut3 without relay.
+    await board.SetupChangeAsync(new() { ["dut3"] = new() { ["power"] = new() { ["backend"] = "none" } } }, force: true);
     await holder.CloseSessionAsync();
     setup.Close();
     await WaitFor(() => window.SetupShown == null, "setup closed");

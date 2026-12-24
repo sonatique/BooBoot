@@ -91,8 +91,44 @@ GPIO 9 to 27 pulled low.
 | Module with high-level trigger, or H/L jumper set to H (best) | IN to GPIO17 (pin 11). Default configuration. | GPIO17 is low at reset: relay off |
 | Module with low-level trigger only (common optocoupler modules) | IN to GPIO4 (pin 7), `line = GPIO4`, `active_low = yes` | Some 5 V modules do not switch fully off with 3.3 V. On boards with a JD-VCC jumper: remove it, JD-VCC to 5 V, VCC to 3.3 V. |
 | Waveshare RPi Relay Board (HAT, 3 relays, 5 A) | Plugs on the header. Relay 1: `line = GPIO26`, `active_low = yes` | Check that it stays off during boot (bringup.md step 3) |
+| Ethernet relay board RELAY-NET V5 (IOTZone ZMRN0808, 8 relays, PCB marked TXDR) | `backend = relaynet`, `relaynet_host` and `relaynet_relay` (see below) | No GPIO needed; one board serves up to 8 DUTs |
 | USB relay or network power switch | `backend = command`, with `on_command` and `off_command` | No GPIO needed |
 | Relay driven by the mux GPIO | `backend = sdmux` | No GPIO needed; needs a low-level trigger driver, `active_low = yes` ([architecture.md](architecture.md#hardware)) |
+
+### Ethernet relay board
+
+The RELAY-NET V5 boards with 8 relays (sold as IOTZone ZMRN0808, also known
+as ZM Web Relay; the PCB of a V5.7 is marked TXDR-2015-06-26) switch one relay
+per DUT over the network. In the file of each DUT:
+
+```ini
+[power]
+backend = relaynet
+relaynet_host = 192.168.1.166
+relaynet_relay = 3
+```
+
+BooBoot sends `setr=xx1xxxxx` to TCP port 1234 (`relaynet_port`), which
+switches relay 3 and leaves the others as they are, and checks that the
+answer of the board shows relay 3 switched. With `relaynet_protocol = http`,
+it uses the web interface of the board instead: `relay.cgi` and `state.cgi`,
+with the login `relaynet_user` and `relaynet_password` (admin and 12345678
+by default). Two DUTs cannot use the same relay of a board. Once one DUT uses
+a board, the Setup window of BooBoot Console offers its other relays.
+
+These boards have more than one firmware, and few documents. Before wiring a
+DUT, check from the Pi that the board answers, without switching anything:
+
+```sh
+printf 'state=?\r\n' | nc -w 2 192.168.1.166 1234
+```
+
+The answer shows the relays, relay 1 first, like
+`{"cmd":"state","output":"00000000",...}`. Without an answer, try the web
+interface: `curl -u admin:12345678 http://192.168.1.166/state.cgi`, and set
+`relaynet_protocol = http` if that works. Give the board a fixed address, and
+keep it on a network that only trusted hosts reach: its TCP port asks for no
+password.
 
 Choosing the relay:
 

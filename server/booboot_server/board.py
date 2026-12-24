@@ -80,6 +80,8 @@ def claims(cfg):
     if power.get("backend") == "gpio":
         chip = power.get("chip")
         found.add("relay line " + power.get("line") + (" of " + chip if chip else ""))
+    elif power.get("backend") == "relaynet":
+        found.add("relay %s of the relay board %s" % (power.get("relaynet_relay"), power.get("relaynet_host")))
     device = console.get("device")
     if device != "none":
         found.add("serial adapter " + (device if device != "auto" else "(the only one: set device in [console])"))

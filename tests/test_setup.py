@@ -154,6 +154,10 @@ class SetupOnTest(SetupTest):
                 ({"dut1": {"power": {"line": "GPIO17\n[x]"}}}, "GPIO line"),
                 ({"dut1": "none"}, "expected"),
                 ({"dut1": {"power": {"backend": "sdmux"}, "sdmux": {"serial": "none"}}}, "needs a USB-SD-Mux"),
+                ({"dut1": {"power": {"backend": "relaynet"}}}, "needs the address of the board"),
+                ({"dut1": {"power": {"relaynet_port": "70000"}}}, "TCP port"),
+                ({"dut1": {"power": {"relaynet_relay": "9"}}}, "must be one of"),
+                ({"dut1": {"power": {"relaynet_password": "x"}}}, "cannot be changed here"),
         ):
             e = self.assertError(400, "bad_request", self.c.setup_change, change)
             self.assertIn(message, e.message, change)
@@ -183,6 +187,13 @@ class SetupOnTest(SetupTest):
         d = self.c.setup()["duts"][0]
         self.assertEqual((d["power"]["line"], d["power"]["active_low"], d["console"]["baudrate"]),
                          ("GPIO22", "yes", "115200"))
+
+    def test_relay_board(self):
+        board = {"backend": "relaynet", "relaynet_host": "192.168.1.166", "relaynet_relay": "3"}
+        self.c.setup_change({"dut1": {"power": board}})
+        self.assertEqual({k: self.c.setup()["duts"][0]["power"][k] for k in board}, board)
+        e = self.assertError(409, "hardware_shared", self.c.setup_change, {"dut2": {"power": board}})
+        self.assertIn("relay 3 of the relay board 192.168.1.166 would be used by dut1 and dut2", e.message)
 
     def test_cli(self):
         def cli(*args):
