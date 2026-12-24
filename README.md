@@ -11,7 +11,8 @@ writes the DUT serial console through a USB UART adapter. One board can
 serve several DUTs, with a relay, a mux and an adapter each, or only
 some of them, like a DUT whose console only is shown. Any program
 on the network can use it through a simple HTTP and JSON API. A command line
-tool and a Python library are included.
+tool, a Python library and a C# client (NuGet package `BooBoot.Client`) are
+included.
 
 - [Installation from zero](docs/install.md)
 - [Hardware](docs/hardware.md)
@@ -20,6 +21,7 @@ tool and a Python library are included.
 - [Update runbook for agents](docs/agent-update.md)
 - [Architecture](docs/architecture.md)
 - [HTTP API](docs/api.md)
+- [C# client](#c-client)
 - [First bring-up](docs/bringup.md)
 - [MCP server](docs/mcp.md)
 - [BooBoot Console](docs/console.md)
@@ -142,20 +144,8 @@ With several DUTs on the board, `booboot duts` lists them, and `--dut NAME`
 
 Other commands: `booboot --help`, and `booboot COMMAND --help`.
 
-For C#, `client/csharp/BooBootClient.cs` is a small client class (.NET 6 or
-later, no package needed), with an example program in `client/csharp/Example`.
-Copy the file into a project, or use the NuGet package `BooBoot.Client`:
-download its `.nupkg` file from the
-[latest release](https://github.com/sonatique/BooBoot/releases/latest) into a
-folder, then
-
-```sh
-dotnet nuget add source /path/to/folder --name booboot
-dotnet add package BooBoot.Client
-```
-
-The [C# part of the API page](docs/api.md#c) shows how to use it.
-Other languages can use the [HTTP API](docs/api.md) directly.
+Programs in C# can use the [C# client](#c-client), other languages the
+[HTTP API](docs/api.md) directly.
 
 `booboot mcp` runs an [MCP server](docs/mcp.md) on standard input and output,
 so that MCP clients can use the DUT through tools.
@@ -170,6 +160,34 @@ can watch while an agent works. "Take control" in either
 opens the session, to type into the console and switch the DUT power. With
 several DUTs, the web page lists them, and BooBoot Console shows a tab for
 each.
+
+## C# client
+
+For .NET 6 or later, without other packages. Download the `.nupkg` file of
+`BooBoot.Client` from the
+[latest release](https://github.com/sonatique/BooBoot/releases/latest) into a
+folder, then:
+
+```sh
+dotnet nuget add source /path/to/folder --name booboot
+dotnet add package BooBoot.Client
+```
+
+```csharp
+using BooBoot;
+
+await using var dut = new BooBootClient("http://booboot.local:8080");
+await dut.OpenSessionAsync("my-test");
+await dut.PowerOnAsync();
+var boot = await dut.ExpectAsync("login: ", since: "boot", timeout: 120);
+Console.WriteLine(boot.Text);
+```
+
+`await using` ends the session at the end of the program, also after an error.
+
+Or copy the single file `client/csharp/BooBootClient.cs` into a project.
+`client/csharp/Example` is a complete program, and the
+[API page](docs/api.md#c) has more.
 
 ## Development
 
