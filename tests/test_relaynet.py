@@ -1,8 +1,10 @@
 """Relays of an Ethernet relay board, like the IOTZone RELAY-NET V5, simulated."""
 
 import base64
+import shutil
 import socket
 import socketserver
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -127,9 +129,12 @@ class RelayNetTest(unittest.TestCase):
             RelayNetPower("board", 1, protocol="udp")
 
     def test_one_relay_per_dut(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp)
+
         def cfg(name, relay):
             c = config.load(None)
-            c["server"].update(name=name, run_dir="/nonexistent/{name}")
+            c["server"].update(name=name, run_dir="/nonexistent/{name}", log_dir=tmp + "/{name}")
             c["power"].update(backend="relaynet", relaynet_host="10.0.0.5", relaynet_relay=relay)
             c["sdmux"]["serial"] = "none"
             c["console"]["device"] = "none"
