@@ -227,8 +227,8 @@ session when needed and keeps the token in a local file between calls.
 `booboot console attach` is an interactive terminal for humans.
 
 `client/csharp/BooBootClient.cs` is the same client as a small C# class
-(.NET 6 or later, one file, no package needed). Other languages use the HTTP
-API directly.
+(.NET 6 or later, one file, no package needed), also built as the NuGet
+package `BooBoot.Client`. Other languages use the HTTP API directly.
 
 [BooBoot Console](console.md) (`client/csharp/BooBootConsole`) is a desktop
 program that shows the serial console live, with scrollback, copy, save and

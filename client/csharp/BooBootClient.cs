@@ -1,5 +1,8 @@
 // BooBoot client for .NET 6 or later. One file, no package needed:
 // copy it into a project, or link it like Example/Example.csproj does.
+// BooBoot.Client/BooBoot.Client.csproj makes a NuGet package of it.
+
+#nullable enable
 
 using System;
 using System.Collections.Generic;
@@ -63,10 +66,13 @@ public sealed record ConsoleEvent(string Type, long Cursor, long Next, string Te
 /// http://booboot.local:8080, or the one of the board followed by /duts/NAME: see DutUrl.
 /// All calls but StatusAsync, OpenSessionAsync and the console reads need the session.
 /// Errors throw BooBootException. Answers are the JSON of the HTTP API.
+/// Use it with "await using" to end the session at the end of the block, also after an error.
 /// </summary>
-public sealed class BooBootClient : IDisposable
+public sealed class BooBootClient : IDisposable, IAsyncDisposable
 {
     readonly HttpClient http;
+    // The session that this client opened, not one set by the caller.
+    string? opened;
     // Tick count of the next check of the name, while the client uses another address.
     long nameCheck;
 
@@ -127,7 +133,26 @@ public sealed class BooBootClient : IDisposable
     /// <summary>Session token, set by OpenSessionAsync.</summary>
     public string? Session { get; set; }
 
+    /// <summary>Closes the connections. The session stays open until its idle timeout: see DisposeAsync.</summary>
     public void Dispose() => http.Dispose();
+
+    /// <summary>
+    /// Ends the session if this client opened it, then closes the connections. Errors are ignored: a session
+    /// that could not be ended ends at its idle timeout. A running script goes on, and ends the session.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (Session == opened)
+                await CloseSessionAsync();
+        }
+        catch (Exception e) when (e is BooBootException or HttpRequestException or IOException
+            or OperationCanceledException or ObjectDisposedException)
+        {
+        }
+        Dispose();
+    }
 
     // Session
 
@@ -179,7 +204,7 @@ public sealed class BooBootClient : IDisposable
             ("client", client ?? $"{Environment.UserName}@{Environment.MachineName}"),
             ("timeout", timeout),
             ("force", ifGone ? "gone" : force ? true : null)));
-        Session = info.GetProperty("session").GetString();
+        Session = opened = info.GetProperty("session").GetString();
         return info;
     }
 

@@ -144,6 +144,17 @@ Other commands: `booboot --help`, and `booboot COMMAND --help`.
 
 For C#, `client/csharp/BooBootClient.cs` is a small client class (.NET 6 or
 later, no package needed), with an example program in `client/csharp/Example`.
+Copy the file into a project, or use the NuGet package `BooBoot.Client`:
+download its `.nupkg` file from the
+[latest release](https://github.com/sonatique/BooBoot/releases/latest) into a
+folder, then
+
+```sh
+dotnet nuget add source /path/to/folder --name booboot
+dotnet add package BooBoot.Client
+```
+
+The [C# part of the API page](docs/api.md#c) shows how to use it.
 Other languages can use the [HTTP API](docs/api.md) directly.
 
 `booboot mcp` runs an [MCP server](docs/mcp.md) on standard input and output,
@@ -202,8 +213,8 @@ version, like `0.3.1`: it does the same from `main`, and creates the tag
 `v0.3.1` itself. Agents that can start workflows but not push tags use it.
 
 CI runs all the checks, then adds to the release BooBoot Console for Windows,
-Linux and macOS, on x64 and ARM64, `booboot.py`, and their SHA-256 sums in
-`SHA256SUMS`. The tag
+Linux and macOS, on x64 and ARM64, `booboot.py`, the NuGet package
+`BooBoot.Client`, and their SHA-256 sums in `SHA256SUMS`. The tag
 gives the version: no file needs editing. CI writes it into the released
 files, and on the BooBoot board `install.sh` takes it from git: `0.3.0` for
 the tagged commit, `0.3.0-2-gabc1234` for a later one, `dev` without git.

@@ -556,13 +556,22 @@ Invoke-RestMethod -Method Delete "$u/session" -Headers $h
 ### C#
 
 `client/csharp/BooBootClient.cs` is a small client class for .NET 6 or
-later, in one file with no package needed. Copy it into a project.
+later, in one file with no package needed. Copy it into a project, or use
+the NuGet package `BooBoot.Client` of a
+[release](https://github.com/sonatique/BooBoot/releases/latest): download the
+`.nupkg` file into a folder, then
+
+```sh
+dotnet nuget add source /path/to/folder --name booboot
+dotnet add package BooBoot.Client
+```
+
 `client/csharp/Example` is a complete program.
 
 ```csharp
 using BooBoot;
 
-using var dut = new BooBootClient("http://booboot.local:8080");
+await using var dut = new BooBootClient("http://booboot.local:8080");
 await dut.OpenSessionAsync("csharp");
 await dut.PowerOffAsync();
 await dut.PutFileAsync("BOOT.BIN", "1:/BOOT.BIN");
@@ -571,8 +580,11 @@ var boot = await dut.ExpectAsync("login: ", since: "boot", timeout: 120);
 Console.WriteLine(boot.Text);
 await dut.RunAsync("root");
 Console.WriteLine((await dut.RunAsync("uname -a")).Text);
-await dut.CloseSessionAsync();
 ```
+
+`await using` ends the session at the end of the block, also after an error.
+With `using`, call `CloseSessionAsync()`, or the DUT stays busy until the
+idle timeout.
 
 Errors throw `BooBootException`, with `Status` (HTTP status) and `Code` (like
 `busy`). Another DUT of the board:

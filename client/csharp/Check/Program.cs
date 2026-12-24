@@ -236,6 +236,35 @@ await other.OpenSessionAsync("other");
 await other.CloseSessionAsync();
 Check(true, "session released");
 
+// await using ends the session, also when the code in it fails.
+async Task<bool> InSession() => (await other.StatusAsync()).GetProperty("session").GetProperty("active").GetBoolean();
+var failed = await Fails(async () =>
+{
+    await using var brief = new BooBootClient(url);
+    await brief.OpenSessionAsync("brief");
+    Check(await InSession(), "session open in await using");
+    throw new BooBootException("failed in await using");
+});
+Check(failed.Message == "failed in await using" && !await InSession(), "await using ends the session");
+await other.OpenSessionAsync("other");
+await using (new BooBootClient(url) { Session = other.Session })
+{
+}
+Check(await InSession(), "await using keeps a session that another client opened");
+await using (var loser = new BooBootClient(url))
+{
+    await loser.OpenSessionAsync("loser", force: true);
+    await other.OpenSessionAsync("other", force: true);
+}
+Check(await InSession(), "await using of a client that lost its session");
+await other.CloseSessionAsync();
+var twice = new BooBootClient(url);
+await twice.OpenSessionAsync("twice");
+twice.Dispose();
+await twice.DisposeAsync();
+await other.OpenSessionAsync("other", force: true);
+await other.CloseSessionAsync();
+
 using var nobody = new BooBootClient("http://127.0.0.1:9", TimeSpan.FromSeconds(5));
 Check((await Fails(() => nobody.StatusAsync())).Status == 0, "server not reachable");
 // A server that never accepts: once its queue is full, a connection waits, here longer than the client allows

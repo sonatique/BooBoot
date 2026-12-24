@@ -143,7 +143,7 @@ jobs:
           dotnet publish client/csharp/BooBootConsole.Tests -c Release -r linux-x64 --self-contained \
             -p:PublishTrimmed=true -o publish/tests
           publish/tests/BooBootConsole.Tests http://127.0.0.1:8080
-      - name: Build BooBoot Console as single files
+      - name: Version
         env:
           RELEASE: ${{ inputs.version }}
         run: |
@@ -156,6 +156,17 @@ jobs:
           fi
           [[ $version == 0.0.0-dev || $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$ ]] \
             || { echo "::error::version $version is not like 1.2.3"; exit 1; }
+          echo "version=$version" >> "$GITHUB_ENV"
+      - name: Build the NuGet package of the C# client
+        run: dotnet pack client/csharp/BooBoot.Client -c Release -p:Version=$version -o publish/nuget
+      - name: Run the example with the package, in a new project
+        run: |
+          dotnet new console -o publish/consumer
+          cp client/csharp/Example/Program.cs publish/consumer/
+          dotnet add publish/consumer package BooBoot.Client --version $version --source "$PWD/publish/nuget"
+          dotnet run --project publish/consumer -- http://127.0.0.1:8080 BOOT.BIN
+      - name: Build BooBoot Console as single files
+        run: |
           for rid in win-x64 win-arm64 linux-x64; do
             dotnet publish client/csharp/BooBootConsole -c Release -r $rid --self-contained \
               -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
@@ -178,6 +189,12 @@ jobs:
           pgrep -x BooBootConsole
           ls "$logs"/*.log
           pkill -x BooBootConsole
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BooBoot.Client
+          path: publish/nuget/*.nupkg
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-artifact@v7
         with:
           name: BooBootConsole-win-x64
@@ -399,9 +416,14 @@ jobs:
         with:
           name: BooBootConsole-osx-x64
           path: build/osx-x64
+      - uses: actions/download-artifact@v8
+        with:
+          name: BooBoot.Client
+          path: build/nuget
       - name: Publish the release
         run: |
           mkdir dist
+          cp build/nuget/*.nupkg dist/
           cp build/win-x64/BooBootConsole.exe dist/BooBootConsole-win-x64.exe
           cp build/win-arm64/BooBootConsole.exe dist/BooBootConsole-win-arm64.exe
           cp build/linux-x64/BooBootConsole dist/BooBootConsole-linux-x64

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member or parameter has a comment. -->
+    <NoWarn>$(NoWarn);CS1573;CS1591</NoWarn>
+    <DebugType>embedded</DebugType>
+    <Version>0.0.0-dev</Version>
+    <PackageId>BooBoot.Client</PackageId>
+    <Authors>sonatique</Authors>
+    <Description>Client for BooBoot: power, SD card and serial console of a device under test, over the network.</Description>
+    <PackageProjectUrl>https://github.com/sonatique/BooBoot</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/sonatique/BooBoot</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../BooBootClient.cs" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+</Project>
